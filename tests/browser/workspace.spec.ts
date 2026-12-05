@@ -51,3 +51,26 @@ test('report text renders as text and a keyboard-accessible locale switch update
   await page.getByLabel('Interface language').selectOption('bn');
   await expect(page.getByRole('heading', { name: 'কমান্ড সেন্টার' })).toBeVisible();
 });
+
+test('bulk intake, operator correction and rejection preserve source evidence', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('main').getByRole('button', { name: 'Report Intake' }).click();
+  await page.getByRole('button', { name: 'Bulk reports' }).click();
+  await page.getByLabel('Citizen messages', { exact: true }).fill('Ward 71: 2 people trapped.\nSector 91 road is blocked.');
+  await page.getByRole('button', { name: 'Analyze reports' }).click();
+  await page.getByRole('searchbox').fill('Ward 71');
+  await page.locator('.incident-row').click();
+  const desk = page.getByRole('dialog');
+  await desk.getByRole('button', { name: 'Edit', exact: true }).click();
+  await desk.getByLabel('Location', { exact: true }).fill('Relief Camp 3');
+  await desk.getByRole('combobox', { name: 'Reported condition', exact: true }).selectOption('all_clear');
+  await desk.getByRole('button', { name: 'Save corrections' }).click();
+  await expect(desk.getByRole('heading', { name: 'All-clear update' })).toBeVisible();
+  await expect(desk.locator('.evidence-quote')).toHaveText('Ward 71: 2 people trapped.');
+  await desk.getByRole('button', { name: 'Reject', exact: true }).click();
+  await desk.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.locator('.incident-row')).toHaveCount(0);
+  await page.getByRole('navigation').getByRole('button', { name: /Verification Desk/ }).click();
+  await page.getByRole('button', { name: 'Rejected', exact: true }).click();
+  await expect(page.locator('.incident-row')).toContainText('Relief Camp 3');
+});
