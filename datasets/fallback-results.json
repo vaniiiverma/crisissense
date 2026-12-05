@@ -1,0 +1,44 @@
+{
+  "mode": "fallback",
+  "provider": "Deterministic fallback",
+  "promptVersion": "v1.0",
+  "measuredAt": "2026-12-05T11:05:05.856Z",
+  "cases": 174,
+  "criticalCases": 45,
+  "criticalRecall": 0.9777777777777777,
+  "priorityAccuracy": 0.9712643678160919,
+  "macroF1": 0.9684744540831665,
+  "fieldAccuracy": 0.9839080459770115,
+  "knownFieldCoverage": 0.9796839729119639,
+  "unsupportedRate": 0.01141552511415525,
+  "unsupportedCount": 5,
+  "emittedFacts": 438,
+  "pipelineFailures": 0,
+  "medianMs": 0.1337500000000773,
+  "groups": [
+    {
+      "group": "English",
+      "cases": 50,
+      "priorityAccuracy": 1,
+      "fieldAccuracy": 1
+    },
+    {
+      "group": "Hindi / code-switch",
+      "cases": 50,
+      "priorityAccuracy": 1,
+      "fieldAccuracy": 1
+    },
+    {
+      "group": "Bengali / code-switch",
+      "cases": 50,
+      "priorityAccuracy": 1,
+      "fieldAccuracy": 1
+    },
+    {
+      "group": "Stress / mixed",
+      "cases": 24,
+      "priorityAccuracy": 0.7916666666666666,
+      "fieldAccuracy": 0.8833333333333333
+    }
+  ]
+}
