@@ -59,8 +59,15 @@ export function prioritize(extraction: Extraction): { priority: Priority; reason
 export function createReport(input: string, mode: Mode, model?: Extraction, receivedAt = new Date().toISOString()): Report {
   const message = maskPersonalData(input);
   const { extraction, removed } = auditExtraction(model ?? fallbackExtraction(message), message);
-  const score = prioritize(extraction);
+  let score = prioritize(extraction);
   const flags: ReviewReason[] = [];
+  if (model && score.priority !== 'critical') {
+    const fallback = auditExtraction(fallbackExtraction(message), message).extraction;
+    if (prioritize(fallback).priority === 'critical') {
+      score = { priority: 'critical', reason: 'lifeThreat' };
+      flags.push('criticalDisagreement');
+    }
+  }
   if (!extraction.location) flags.push('locationMissing');
   if (!extraction.hazard) flags.push('hazardUnknown');
   if (mode === 'gemini' && (extraction.confidence === null || extraction.confidence < 0.75)) flags.push('confidenceLow');
@@ -82,9 +89,10 @@ const responseResources: Record<NonNullable<Extraction['hazard']>, Resource[]> =
   all_clear: [],
 };
 
-export function planResources(extraction: Extraction): Resource[] {
-  const suggested = extraction.hazard ? [...responseResources[extraction.hazard]] : [];
-  if (extraction.hazard === 'entrapment' && (extraction.injured ?? 0) > 0) suggested.push('ambulance');
+export function planResources(extraction: Extraction, priority?: Priority): Resource[] {
+  const hazard = extraction.hazard ?? (priority === 'critical' ? 'entrapment' : null);
+  const suggested = hazard ? [...responseResources[hazard]] : [];
+  if ((hazard === 'entrapment' || priority === 'critical') && (extraction.injured ?? 0) > 0) suggested.push('ambulance');
   if (extraction.resource) suggested.push(extraction.resource);
   return [...new Set(suggested)];
 }

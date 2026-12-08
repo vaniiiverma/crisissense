@@ -32,6 +32,27 @@ describe('grounded triage', () => {
     expect(result.flags).toEqual(expect.arrayContaining(['locationMissing', 'unsupported']));
   });
 
+  it('keeps immediate danger critical when Gemini returns a lower priority and flags the disagreement', () => {
+    const safeguarded = createReport(sample, 'gemini', {
+      ...modelReport, hazard: 'rising_water', confidence: 0.9,
+      evidence: { ...sampleEvidence, hazard: null },
+    }, initialTime);
+    expect(safeguarded.priority).toBe('critical');
+    expect(safeguarded.reason).toBe('lifeThreat');
+    expect(safeguarded.flags).toContain('criticalDisagreement');
+    const [incident] = addReports([], [safeguarded]);
+    expect(incident.status).toBe('review');
+    expect(summarize(incident).priority).toBe('critical');
+    expect(summarize(incident).resources).toEqual(expect.arrayContaining(['rescue', 'boat', 'ambulance']));
+
+    const negated = createReport('Ward 3: There are no people trapped; water is rising.', 'gemini', {
+      languages: ['en'], location: 'Ward 3', people: null, injured: null, hazard: 'rising_water', resource: null, confidence: 0.9,
+      evidence: { location: 'Ward 3', people: null, injured: null, hazard: 'water is rising', resource: null },
+    }, initialTime);
+    expect(negated.priority).toBe('high');
+    expect(negated.flags).not.toContain('criticalDisagreement');
+  });
+
   it('keeps absence distinct from explicit zero', () => {
     const empty = createReport('Please assist near our house.', 'fallback');
     const safe = createReport('Ward 11. Everyone is safe. Nobody is injured.', 'fallback');

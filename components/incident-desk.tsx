@@ -14,8 +14,9 @@ export function Severity({ priority, t }: { priority: Priority; t: T }) {
 }
 
 export function incidentTitle(incident: Incident, t: T) {
-  const { extraction } = summarize(incident);
-  return extraction.hazard ? t(extraction.hazard) : t('insufficientEvidence');
+  const { extraction, priority } = summarize(incident);
+  if (extraction.hazard) return t(extraction.hazard);
+  return priority === 'critical' ? t('entrapment') : t('insufficientEvidence');
 }
 
 function shortId(id: string) {
@@ -121,7 +122,9 @@ export function IncidentDesk({ incident, t, close, act, save, retry }: {
     if (values.location !== summary.extraction.location) corrections.location = values.location;
     if (values.people !== summary.extraction.people) corrections.people = values.people;
     if (values.injured !== summary.extraction.injured) corrections.injured = values.injured;
-    if (values.hazard !== summary.extraction.hazard) corrections.hazard = values.hazard;
+    if (values.hazard !== summary.extraction.hazard || (summary.flags.includes('criticalDisagreement') && !('hazard' in incident.corrections))) {
+      corrections.hazard = values.hazard;
+    }
     if (values.resource !== summary.extraction.resource) corrections.resource = values.resource;
     if (Object.keys(corrections).length) save(incident.id, corrections);
     setEditing(false);

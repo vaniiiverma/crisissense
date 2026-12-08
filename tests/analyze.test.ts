@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '@/app/api/analyze/route';
+import { labeled } from '@/datasets/labeled';
+import { stressCases } from '@/datasets/stress';
 import { claimModelBudget } from '@/lib/budget';
 import type { Extraction } from '@/lib/contracts';
 import { extractWithGemini } from '@/lib/gemini';
@@ -42,6 +44,37 @@ describe('report intake API', () => {
     expect(await (await post(['Ward 4: 2 people trapped.'])).json()).toMatchObject({
       fallbackReason: 'provider', reports: [{ priority: 'critical', mode: 'fallback' }],
     });
+  });
+
+  it('safeguards critical reports when Gemini downgrades priority and maintains safety during provider outages', async () => {
+    vi.mocked(extractWithGemini).mockResolvedValueOnce([{
+      languages: ['en'], location: 'Ward 4', people: 2, injured: null, hazard: 'rising_water', resource: 'boat', confidence: 0.92,
+      evidence: { location: 'Ward 4', people: '2 people', injured: null, hazard: null, resource: 'need boat' },
+    }]);
+    const downgraded = await (await post(['Ward 4: 2 people trapped, need boat.'])).json();
+    expect(downgraded.reports[0]).toMatchObject({
+      mode: 'gemini',
+      priority: 'critical',
+      reason: 'lifeThreat',
+      flags: expect.arrayContaining(['criticalDisagreement']),
+    });
+
+    vi.mocked(extractWithGemini).mockRejectedValue(new Error('503 UNAVAILABLE'));
+    const fixtures = [...labeled, ...stressCases];
+    let criticalMissed = 0;
+    let criticalFalsePositives = 0;
+    for (let cursor = 0; cursor < fixtures.length; cursor += 4) {
+      const batch = fixtures.slice(cursor, cursor + 4);
+      const response = await (await post(batch.map(item => item.message))).json();
+      expect(response.fallbackReason).toBe('provider');
+      batch.forEach((fixture, index) => {
+        const predicted = response.reports[index].priority;
+        if (fixture.expected.priority === 'critical' && predicted !== 'critical') criticalMissed += 1;
+        if (fixture.expected.priority !== 'critical' && predicted === 'critical') criticalFalsePositives += 1;
+      });
+    }
+    expect(criticalMissed).toBe(1);
+    expect(criticalFalsePositives).toBe(0);
   });
 
   it('keeps recovered reports aligned with their source when one eligible result is missing', async () => {

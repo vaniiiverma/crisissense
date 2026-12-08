@@ -36,7 +36,7 @@ export const intakeSchema = z.strictObject({
 });
 
 export type Mode = 'gemini' | 'fallback' | 'simulation';
-export type ReviewReason = 'locationMissing' | 'confidenceLow' | 'hazardUnknown' | 'suspicious' | 'unsupported' | 'fallback';
+export type ReviewReason = 'locationMissing' | 'confidenceLow' | 'hazardUnknown' | 'suspicious' | 'unsupported' | 'fallback' | 'criticalDisagreement';
 export type PriorityReason = 'lifeThreat' | 'injuriesReported' | 'waterRising' | 'infrastructureRisk' |
   'suppliesRequested' | 'situationClear' | 'insufficientEvidence';
 

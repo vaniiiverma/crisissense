@@ -1,8 +1,6 @@
-import { createReport } from '@/agents/triage';
-import { claimModelBudget } from '@/lib/budget';
-import { intakeSchema, type Extraction } from '@/lib/contracts';
-import { extractWithGemini } from '@/lib/gemini';
-import { isSuspicious, maskPersonalData } from '@/lib/privacy';
+import { analyzeMessages } from '@/lib/analyze';
+import { intakeSchema } from '@/lib/contracts';
+import { maskPersonalData } from '@/lib/privacy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -53,32 +51,6 @@ export async function POST(request: Request) {
 
   const messages = input.data.messages.map(maskPersonalData);
   if (messages.some(message => message.length < 2)) return respond({ error: 'A report is empty after normalization.' }, 400);
-  const eligible = messages.flatMap((message, index) => isSuspicious(message) ? [] : [{ message, index }]);
-  const extracted = new Map<number, Extraction>();
-  let fallbackReason: 'noKey' | 'budget' | 'provider' | null = null;
-
-  if (eligible.length) {
-    if (!process.env.GEMINI_API_KEY?.trim()) fallbackReason = 'noKey';
-    else if (!await claimModelBudget(eligible.length)) fallbackReason = 'budget';
-    else {
-      try {
-        const results = await extractWithGemini(eligible.map(item => item.message));
-        eligible.forEach((item, index) => {
-          const result = results[index];
-          if (result) extracted.set(item.index, result);
-          else fallbackReason = 'provider';
-        });
-      } catch {
-        fallbackReason = 'provider';
-      }
-    }
-  }
-
-  return respond({
-    reports: messages.map((message, index) => {
-      const model = extracted.get(index);
-      return createReport(message, model ? 'gemini' : 'fallback', model);
-    }),
-    fallbackReason,
-  });
+  const { reports, fallbackReason } = await analyzeMessages(messages);
+  return respond({ reports, fallbackReason });
 }

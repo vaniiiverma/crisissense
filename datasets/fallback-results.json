@@ -2,7 +2,7 @@
   "mode": "fallback",
   "provider": "Deterministic fallback",
   "promptVersion": "v1.0",
-  "measuredAt": "2026-12-05T11:05:05.856Z",
+  "measuredAt": "2026-12-08T14:36:42.896Z",
   "cases": 174,
   "criticalCases": 45,
   "criticalRecall": 0.9777777777777777,
@@ -14,7 +14,7 @@
   "unsupportedCount": 5,
   "emittedFacts": 438,
   "pipelineFailures": 0,
-  "medianMs": 0.1337500000000773,
+  "medianMs": 0.12445000000002437,
   "groups": [
     {
       "group": "English",

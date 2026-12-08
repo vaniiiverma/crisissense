@@ -2,43 +2,43 @@
   "mode": "gemini",
   "provider": "gemini-3.5-flash-lite",
   "promptVersion": "v1.0",
-  "measuredAt": "2026-12-08T14:04:56.294Z",
+  "measuredAt": "2026-12-08T14:44:08.826Z",
   "cases": 174,
   "criticalCases": 45,
-  "criticalRecall": 0.6888888888888889,
-  "priorityAccuracy": 0.7471264367816092,
-  "macroF1": 0.7840000161413552,
-  "fieldAccuracy": 0.6885057471264368,
-  "knownFieldCoverage": 0.5395033860045146,
-  "unsupportedRate": 0.008333333333333333,
+  "criticalRecall": 0.9777777777777777,
+  "priorityAccuracy": 0.9310344827586207,
+  "macroF1": 0.9205252620029566,
+  "fieldAccuracy": 0.871264367816092,
+  "knownFieldCoverage": 0.7516930022573364,
+  "unsupportedRate": 0.005988023952095809,
   "unsupportedCount": 2,
-  "emittedFacts": 240,
-  "pipelineFailures": 25,
-  "medianMs": 1929.6013999999996,
+  "emittedFacts": 334,
+  "pipelineFailures": 60,
+  "medianMs": 2354.715599999996,
   "groups": [
     {
       "group": "English",
       "cases": 50,
-      "priorityAccuracy": 0.76,
-      "fieldAccuracy": 0.668
+      "priorityAccuracy": 0.96,
+      "fieldAccuracy": 0.872
     },
     {
       "group": "Hindi / code-switch",
       "cases": 50,
-      "priorityAccuracy": 0.78,
-      "fieldAccuracy": 0.676
+      "priorityAccuracy": 0.94,
+      "fieldAccuracy": 0.88
     },
     {
       "group": "Bengali / code-switch",
       "cases": 50,
-      "priorityAccuracy": 0.74,
-      "fieldAccuracy": 0.672
+      "priorityAccuracy": 0.94,
+      "fieldAccuracy": 0.892
     },
     {
       "group": "Stress / mixed",
       "cases": 24,
-      "priorityAccuracy": 0.6666666666666666,
-      "fieldAccuracy": 0.7916666666666666
+      "priorityAccuracy": 0.8333333333333334,
+      "fieldAccuracy": 0.8083333333333333
     }
   ]
 }

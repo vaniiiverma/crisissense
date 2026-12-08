@@ -1,14 +1,14 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { extractorPrompt, PROMPT_VERSION } from '@/agents/extractor-v1';
-import { createReport } from '@/agents/triage';
-import { labeled } from '@/datasets/labeled';
-import { stressCases } from '@/datasets/stress';
+import { analyzeMessages } from '@/lib/analyze';
 import { facts, priorities, type Report } from '@/lib/contracts';
 import type { Evaluation } from '@/lib/evaluation-types';
-import { extractWithGemini, modelId } from '@/lib/gemini';
+import { modelId } from '@/lib/gemini';
 import { normalizeLocation } from '@/lib/places';
-import { isSuspicious, maskPersonalData } from '@/lib/privacy';
+
+import { labeled } from '@/datasets/labeled';
+import { stressCases } from '@/datasets/stress';
 
 const mode = process.argv.includes('--gemini') ? 'gemini' : 'fallback';
 if (mode === 'gemini' && existsSync('.env.local')) process.loadEnvFile('.env.local');
@@ -21,24 +21,20 @@ const mean = (numerator: number, denominator: number) => denominator ? numerator
 const same = (actual: unknown, expected: unknown) => typeof actual === 'string' && typeof expected === 'string'
   ? normalizeLocation(actual) === normalizeLocation(expected) : actual === expected;
 const fixtures = [...labeled, ...stressCases];
-const records: Array<{ fixture: typeof fixtures[number]; report: Report | null; elapsed: number }> = [];
+const records: Array<{ fixture: typeof fixtures[number]; report: Report; elapsed: number }> = [];
+let modelFailures = 0;
 
 async function run() {
   for (let cursor = 0; cursor < fixtures.length; cursor += 4) {
     const group = fixtures.slice(cursor, cursor + 4);
-    const messages = group.map(item => maskPersonalData(item.message));
-    const eligible = messages.flatMap((message, index) => isSuspicious(message) ? [] : [{ message, index }]);
     const started = performance.now();
-    let live: Awaited<ReturnType<typeof extractWithGemini>> | null = null;
-    if (mode === 'gemini' && eligible.length) {
-      try { live = await extractWithGemini(eligible.map(item => item.message)); } catch {}
-    }
+    const result = await analyzeMessages(group.map(item => item.message), {
+      useModel: mode === 'gemini',
+      enforceBudget: false,
+    });
+    modelFailures += result.modelFailures;
     group.forEach((fixture, index) => {
-      const modelIndex = eligible.findIndex(item => item.index === index);
-      const extraction = live?.[modelIndex];
-      const report = mode === 'fallback' || modelIndex < 0 ? createReport(fixture.message, 'fallback') :
-        extraction ? createReport(fixture.message, 'gemini', extraction) : null;
-      records.push({ fixture, report, elapsed: (performance.now() - started) / group.length });
+      records.push({ fixture, report: result.reports[index], elapsed: (performance.now() - started) / group.length });
     });
   }
 
@@ -68,8 +64,11 @@ async function run() {
     return mean(2 * truePositives, expected + predicted) ?? 0;
   });
   const durations = records.map(item => item.elapsed).sort((a, b) => a - b);
-  const pipelineFailures = records.filter(item => item.report === null).length;
-  if (mode === 'gemini' && records.filter(item => item.report?.mode === 'gemini').length === 0) {
+  const pipelineFailures = modelFailures;
+  const criticalMissed = critical.filter(item => item.report.priority !== 'critical').length;
+  const criticalFalsePositives = records.filter(item => item.fixture.expected.priority !== 'critical' && item.report.priority === 'critical').length;
+  const criticalDisagreements = records.filter(item => item.report.flags.includes('criticalDisagreement')).length;
+  if (mode === 'gemini' && records.filter(item => item.report.mode === 'gemini').length === 0) {
     throw new Error('No Gemini call completed. The saved results were left unchanged.');
   }
   const output: Evaluation = {
@@ -87,7 +86,7 @@ async function run() {
     }),
   };
   writeFileSync('datasets/' + mode + '-results.json', JSON.stringify(output, null, 2) + '\n');
-  console.log(JSON.stringify(output, null, 2));
+  console.log(JSON.stringify({ ...output, criticalMissed, criticalFalsePositives, criticalDisagreements }, null, 2));
   if (process.argv.includes('--explain')) {
     for (const item of records) {
       if (!item.report || item.fixture.expected.priority !== item.report.priority ||

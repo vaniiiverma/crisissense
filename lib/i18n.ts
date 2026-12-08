@@ -77,6 +77,7 @@ const strings = {
   suspicious: ['Suspicious or instruction-like text', 'संदिग्ध या निर्देश जैसा पाठ', 'সন্দেহজনক বা নির্দেশের মতো লেখা'],
   unsupported: ['Unsupported facts were withheld', 'बिना प्रमाण के तथ्य हटा दिए गए', 'অসমর্থিত তথ্য বাদ দেওয়া হয়েছে'],
   fallback: ['Provisional rule-based result', 'प्रारंभिक नियम-आधारित परिणाम', 'প্রাথমিক নিয়মভিত্তিক ফল'],
+  criticalDisagreement: ['Rules found immediate danger; Gemini priority was lower', 'नियमों में तुरंत खतरा मिला; Gemini की प्राथमिकता कम थी', 'নিয়মে তাৎক্ষণিক বিপদ পাওয়া গেছে; Gemini-র অগ্রাধিকার কম ছিল'],
   lifeThreat: ['Entrapment or immediate threat to life reported.', 'फँसने या जान को तुरंत खतरे की सूचना।', 'আটকে পড়া বা জীবনের তাৎক্ষণিক ঝুঁকির খবর।'],
   injuriesReported: ['Injury or medical distress reported.', 'चोट या चिकित्सा संकट की सूचना।', 'আঘাত বা চিকিৎসা সংকটের খবর।'],
   waterRising: ['Flooding or rising water reported.', 'बाढ़ या बढ़ते पानी की सूचना।', 'বন্যা বা পানি বাড়ার খবর।'],

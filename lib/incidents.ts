@@ -71,7 +71,7 @@ export function summarize(incident: Incident) {
     priorities.indexOf(editedScore.priority) < priorities.indexOf(primary.priority) ? editedScore : primary;
   return {
     primary, extraction, conflicts, priority: score.priority, reason: score.reason,
-    resources: planResources(extraction),
+    resources: planResources(extraction, score.priority),
     flags: [...new Set(incident.reports.flatMap(report => report.flags))],
   };
 }
