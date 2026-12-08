@@ -1,1 +1,44 @@
-null
+{
+  "mode": "gemini",
+  "provider": "gemini-3.5-flash-lite",
+  "promptVersion": "v1.0",
+  "measuredAt": "2026-12-08T14:04:56.294Z",
+  "cases": 174,
+  "criticalCases": 45,
+  "criticalRecall": 0.6888888888888889,
+  "priorityAccuracy": 0.7471264367816092,
+  "macroF1": 0.7840000161413552,
+  "fieldAccuracy": 0.6885057471264368,
+  "knownFieldCoverage": 0.5395033860045146,
+  "unsupportedRate": 0.008333333333333333,
+  "unsupportedCount": 2,
+  "emittedFacts": 240,
+  "pipelineFailures": 25,
+  "medianMs": 1929.6013999999996,
+  "groups": [
+    {
+      "group": "English",
+      "cases": 50,
+      "priorityAccuracy": 0.76,
+      "fieldAccuracy": 0.668
+    },
+    {
+      "group": "Hindi / code-switch",
+      "cases": 50,
+      "priorityAccuracy": 0.78,
+      "fieldAccuracy": 0.676
+    },
+    {
+      "group": "Bengali / code-switch",
+      "cases": 50,
+      "priorityAccuracy": 0.74,
+      "fieldAccuracy": 0.672
+    },
+    {
+      "group": "Stress / mixed",
+      "cases": 24,
+      "priorityAccuracy": 0.6666666666666666,
+      "fieldAccuracy": 0.7916666666666666
+    }
+  ]
+}

@@ -63,7 +63,11 @@ export async function POST(request: Request) {
     else {
       try {
         const results = await extractWithGemini(eligible.map(item => item.message));
-        eligible.forEach((item, index) => extracted.set(item.index, results[index]));
+        eligible.forEach((item, index) => {
+          const result = results[index];
+          if (result) extracted.set(item.index, result);
+          else fallbackReason = 'provider';
+        });
       } catch {
         fallbackReason = 'provider';
       }
