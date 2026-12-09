@@ -74,3 +74,21 @@ test('bulk intake, operator correction and rejection preserve source evidence', 
   await page.getByRole('button', { name: 'Rejected', exact: true }).click();
   await expect(page.locator('.incident-row')).toContainText('Relief Camp 3');
 });
+
+test('retains every input with provisional triage when the API returns a partial batch', async ({ page }) => {
+  await page.route('**/api/analyze', async route => {
+    const response = await route.fetch();
+    const result = await response.json();
+    await route.fulfill({ response, json: { ...result, reports: result.reports.slice(0, 1) } });
+  });
+
+  await page.goto('/');
+  await page.getByRole('main').getByRole('button', { name: 'Report Intake' }).click();
+  await page.getByRole('button', { name: 'Bulk reports' }).click();
+  await page.getByLabel('Citizen messages', { exact: true }).fill('Ward 71: 2 people trapped.\nSector 91 road is blocked.');
+  await page.getByRole('button', { name: 'Analyze reports' }).click();
+
+  await expect(page.getByRole('status')).toContainText('Reports retained with provisional triage');
+  await expect(page.locator('.incident-row').filter({ hasText: 'Ward 71' })).toBeVisible();
+  await expect(page.locator('.incident-row').filter({ hasText: 'Sector 91' })).toBeVisible();
+});

@@ -1,17 +1,15 @@
 import { analyzeMessages } from '@/lib/analyze';
-import { intakeSchema } from '@/lib/contracts';
+import { intakeLimits, intakeSchema } from '@/lib/contracts';
 import { maskPersonalData } from '@/lib/privacy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-const maxBytes = 24000;
-
 function respond(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
 async function readLimitedBody(request: Request) {
-  if (Number(request.headers.get('content-length')) > maxBytes) return null;
+  if (Number(request.headers.get('content-length')) > intakeLimits.maxBytes) return null;
   const reader = request.body?.getReader();
   if (!reader) return '';
   const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -22,7 +20,7 @@ async function readLimitedBody(request: Request) {
       const { done, value } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > maxBytes) {
+      if (bytes > intakeLimits.maxBytes) {
         void reader.cancel().catch(() => {});
         return null;
       }
@@ -47,10 +45,15 @@ export async function POST(request: Request) {
   } catch {
     return respond({ error: 'Invalid JSON request.' }, 400);
   }
-  if (!input.success) return respond({ error: 'Use 1–12 messages with 2–1600 characters each.' }, 400);
+  if (!input.success) {
+    const { maxReports, minCharacters, maxCharacters } = intakeLimits;
+    return respond({ error: `Use 1–${maxReports} messages with ${minCharacters}–${maxCharacters} characters each.` }, 400);
+  }
 
   const messages = input.data.messages.map(maskPersonalData);
-  if (messages.some(message => message.length < 2)) return respond({ error: 'A report is empty after normalization.' }, 400);
+  if (messages.some(message => message.length < intakeLimits.minCharacters)) {
+    return respond({ error: 'A report is empty after normalization.' }, 400);
+  }
   const { reports, fallbackReason } = await analyzeMessages(messages);
   return respond({ reports, fallbackReason });
 }

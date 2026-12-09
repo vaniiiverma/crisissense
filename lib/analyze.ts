@@ -1,10 +1,8 @@
 import { createReport } from '@/agents/triage';
 import { claimModelBudget } from './budget';
-import type { Extraction, Report } from './contracts';
+import type { Extraction, FallbackReason, Report } from './contracts';
 import { extractWithGemini } from './gemini';
 import { isSuspicious, maskPersonalData } from './privacy';
-
-export type FallbackReason = 'noKey' | 'budget' | 'provider' | null;
 
 export interface AnalyzeOptions {
   useModel?: boolean;

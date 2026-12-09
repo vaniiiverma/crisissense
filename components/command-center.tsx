@@ -5,9 +5,10 @@ import {
   Globe2, LayoutDashboard, MapPin, Menu, PackageOpen, Plus, Search, ShieldCheck, X,
   type LucideIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createReport } from '@/agents/triage';
-import { briefing, replay, replayDate } from '@/datasets/replay';
+import { briefing, replayDate } from '@/datasets/replay';
+import { requestAnalysis } from '@/lib/analysis-client';
 import { priorities, type Correction, type Incident, type Priority, type Report, type Resource } from '@/lib/contracts';
 import { translate, type Locale, type T } from '@/lib/i18n';
 import { addReports, applyReanalysis, review, summarize, verifiedMarkers } from '@/lib/incidents';
@@ -16,6 +17,7 @@ import { IncidentDesk, IncidentRows } from './incident-desk';
 import { Intake } from './intake';
 import { IncidentMap } from './incident-map';
 import { ReplayPanel, ResourcePanel, TrustPanel } from './mission-panels';
+import { useReplay } from './use-replay';
 
 const navigation = [
   { key: 'command', icon: LayoutDashboard },
@@ -137,7 +139,6 @@ export function CommandCenter() {
   const [view, setView] = useState<View>('command');
   const [locale, setLocale] = useState<Locale>('en');
   const [base, setBase] = useState<Incident[]>([]);
-  const [replayIncidents, setReplayIncidents] = useState<Incident[]>([]);
   const [inventory, setInventory] = useState(defaultInventory);
   const [hydrated, setHydrated] = useState(false);
   const [live, setLive] = useState<boolean | null>(null);
@@ -145,14 +146,11 @@ export function CommandCenter() {
   const [selected, setSelected] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [reviewFilter, setReviewFilter] = useState<'review' | 'confirmed' | 'rejected'>('review');
-  const [simulation, setSimulation] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const [index, setIndex] = useState(0);
-  const [speed, setSpeed] = useState(1);
-  const [forceOutage, setForceOutage] = useState(false);
+  const replay = useReplay();
+  const simulation = replay.active;
   const t = translate(locale);
-  const visible = simulation ? replayIncidents : base;
-  const setIncidents = simulation ? setReplayIncidents : setBase;
+  const visible = simulation ? replay.incidents : base;
+  const setIncidents = simulation ? replay.updateIncidents : setBase;
   const incidents = useMemo(() => visible.map(incident => ({ incident, summary: summarize(incident) }))
     .sort((left, right) => priorities.indexOf(left.summary.priority) - priorities.indexOf(right.summary.priority) ||
       left.summary.primary.receivedAt.localeCompare(right.summary.primary.receivedAt)).map(item => item.incident), [visible]);
@@ -192,28 +190,8 @@ export function CommandCenter() {
     window.scrollTo({ top: 0 });
   }
 
-  const nextReplay = useCallback(() => {
-    const entry = replay[index];
-    if (!entry) { setPlaying(false); return; }
-    const report = createReport(entry.text, forceOutage || entry.outage ? 'fallback' : 'simulation', undefined, replayDate + entry.at + ':00+05:30');
-    setSimulation(true);
-    setReplayIncidents(previous => addReports(previous, [report]));
-    setIndex(index + 1);
-    if (index + 1 >= replay.length) setPlaying(false);
-  }, [forceOutage, index]);
-
-  useEffect(() => {
-    if (!playing) return;
-    const timer = window.setTimeout(nextReplay, 2600 / speed);
-    return () => window.clearTimeout(timer);
-  }, [nextReplay, playing, speed]);
-
   function resetReplay(leave = false) {
-    setPlaying(false);
-    setIndex(0);
-    setReplayIncidents([]);
-    setForceOutage(false);
-    setSimulation(!leave);
+    replay.reset(!leave);
     setSelected(null);
   }
 
@@ -237,13 +215,9 @@ export function CommandCenter() {
     const report = base.find(item => item.id === incidentId)?.reports.find(item => item.id === reportId);
     if (!report) return;
     try {
-      const response = await fetch('/api/analyze', {
-        method: 'POST', signal: AbortSignal.timeout(22000),
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: [report.message] }),
-      });
-      const data = await response.json() as { reports?: Report[] };
-      const result = data.reports?.[0];
-      if (!response.ok || result?.mode !== 'gemini') throw new Error('Gemini unavailable');
+      const data = await requestAnalysis([report.message]);
+      const result = 'reports' in data ? data.reports[0] : null;
+      if (result?.mode !== 'gemini') throw new Error('Gemini unavailable');
       setBase(previous => previous.map(item => item.id === incidentId ? applyReanalysis(item, report, result) : item));
       setNotice('Gemini analysis was added for operator review.');
     } catch {
@@ -307,11 +281,10 @@ export function CommandCenter() {
         {view === 'resources' && <ResourcePanel t={t} incidents={incidents} inventory={inventory}
           setInventory={(item, value) => setInventory(previous => ({ ...previous, [item]: value }))} open={setSelected}/>}
         {view === 'trust' && <TrustPanel t={t}/>}
-        {view === 'simulate' && <ReplayPanel active={simulation} index={index} playing={playing} speed={speed} outage={forceOutage} t={t}
+        {view === 'simulate' && <ReplayPanel active={simulation} index={replay.index} playing={replay.playing} speed={replay.speed} outage={replay.outage} t={t}
           controls={{
-            toggle() { setSimulation(true); setPlaying(!playing); },
-            next: nextReplay, reset: () => resetReplay(), leave: () => resetReplay(true), goQueue: () => navigate('command'),
-            speed: setSpeed, outage: setForceOutage,
+            toggle: replay.toggle, next: replay.next, reset: () => resetReplay(), leave: () => resetReplay(true),
+            goQueue: () => navigate('command'), speed: replay.setSpeed, outage: replay.setOutage,
           }}/>}
         <footer className="footer-note"><span>CrisisSense</span><span>{t('decisionSupport')}</span></footer>
       </main>

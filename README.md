@@ -28,6 +28,8 @@ CrisisSense is an AI emergency triage command center for operators responding to
 
 The versioned Gemini prompt lives in [agents/extractor-v1.ts](agents/extractor-v1.ts). [The stage policies](prompts/v1/README.md) document inputs, acceptance rules, and fallback behavior. The prompt sends the messages as data, requires one result per message in order, and requires a contiguous source quotation per extracted fact. It has no access to tools, routing, or dispatch. The frontend renders messages as text and the server adds a nonce-based script policy. Queue state, masked source messages, and audit events are stored in the current browser's IndexedDB. This prototype uses session-local operator state.
 
+Intake and operator retries use the same [analysis API client](lib/analysis-client.ts) to validate server responses. If a successful response is incomplete, intake retains every message using provisional triage. The [replay controller](components/use-replay.ts) owns playback and the temporary replay queue, while the live workspace owns persisted incidents.
+
 **Stack** · Next.js App Router, TypeScript, React, Gemini via the Google GenAI SDK, Zod, IndexedDB, Leaflet and OpenStreetMap, Upstash Redis, Vitest, and Playwright. The dashboard UI includes English, Hindi, and Bengali controls. Voice transcription requires browser support, a secure context, and microphone permission. The browser may use its speech service.
 
 ## Run locally

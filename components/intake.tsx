@@ -4,9 +4,13 @@ import { AudioLines, FileText, LoaderCircle, MessageSquarePlus, Shield, Square, 
 import { useEffect, useRef, useState } from 'react';
 import { createReport } from '@/agents/triage';
 import { replay } from '@/datasets/replay';
-import { intakeSchema, type Report } from '@/lib/contracts';
+import { requestAnalysis } from '@/lib/analysis-client';
+import { intakeLimits, intakeSchema, type Report } from '@/lib/contracts';
 import type { Locale, T } from '@/lib/i18n';
 import { maskPersonalData } from '@/lib/privacy';
+
+const { maxReports, minCharacters, maxCharacters } = intakeLimits;
+const maxBulkCharacters = maxReports * maxCharacters + maxReports - 1;
 
 interface SpeechInstance {
   lang: string;
@@ -61,8 +65,8 @@ export function Intake({ t, locale, complete }: { t: T; locale: Locale; complete
     if (request.current) return;
     setError('');
     const messages = (bulk ? input.split(/\r?\n/) : [input]).map(maskPersonalData).filter(Boolean);
-    if (!intakeSchema.safeParse({ messages }).success || new TextEncoder().encode(JSON.stringify({ messages })).byteLength > 24000) {
-      setError('Enter 1–12 reports of 2–1600 characters within the batch size limit.');
+    if (!intakeSchema.safeParse({ messages }).success) {
+      setError(`Enter 1–${maxReports} reports of ${minCharacters}–${maxCharacters} characters.`);
       return;
     }
     const controller = new AbortController();
@@ -72,13 +76,11 @@ export function Intake({ t, locale, complete }: { t: T; locale: Locale; complete
       let reports: Report[];
       let message: string;
       try {
-        const response = await fetch('/api/analyze', {
-          method: 'POST', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(23000)]),
-          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages }),
-        });
-        if (response.status >= 500) throw new Error('Analysis service unavailable');
-        const data = await response.json() as { reports?: Report[]; error?: string };
-        if (!response.ok || !data.reports) { setError(data.error ?? 'The reports could not be accepted.'); return; }
+        const data = await requestAnalysis(messages, controller.signal);
+        if ('error' in data) {
+          setError(data.error);
+          return;
+        }
         reports = data.reports;
         message = reports.some(report => report.mode === 'fallback')
           ? 'Reports queued. Provisional results are marked for review.'
@@ -86,7 +88,7 @@ export function Intake({ t, locale, complete }: { t: T; locale: Locale; complete
       } catch {
         if (controller.signal.aborted) return;
         reports = messages.map(text => createReport(text, 'fallback'));
-        message = 'Connection unavailable. Reports retained with provisional triage.';
+        message = 'Analysis unavailable. Reports retained with provisional triage.';
       }
       complete(reports, message);
     } finally {
@@ -106,11 +108,11 @@ export function Intake({ t, locale, complete }: { t: T; locale: Locale; complete
           <button aria-pressed={bulk} type="button" onClick={() => setBulk(true)}><Upload size={15}/>{t('bulk')}</button>
         </div>
         <label htmlFor="report-text">Citizen message{bulk ? 's' : ''}</label>
-        <textarea id="report-text" value={input} maxLength={bulk ? 19211 : 1600} onChange={event => setInput(event.target.value)}
+        <textarea id="report-text" value={input} maxLength={bulk ? maxBulkCharacters : maxCharacters} onChange={event => setInput(event.target.value)}
           rows={9} aria-describedby="intake-hint" placeholder={bulk ? 'Enter one report per line…' : 'Paste or dictate a distress report…'}/>
         <div className="section-line small muted" id="intake-hint">
-          <span>{bulk ? 'One report per line · up to 12 reports' : 'English, Hindi, Bengali, or code-switched'}</span>
-          <span>{bulk ? input.split(/\r?\n/).filter(line => line.trim()).length + ' lines' : input.length + ' / 1600'}</span>
+          <span>{bulk ? `One report per line · up to ${maxReports} reports` : 'English, Hindi, Bengali, or code-switched'}</span>
+          <span>{bulk ? input.split(/\r?\n/).filter(line => line.trim()).length + ' lines' : `${input.length} / ${maxCharacters}`}</span>
         </div>
         <div className="button-row wrap">
           <button className="secondary" type="button" onClick={() => setInput(bulk ? replay.slice(0, 3).map(entry => entry.text).join('\n') : replay[0].text)}>Use sample</button>

@@ -31,26 +31,42 @@ export const extractionSchema = z.strictObject({
 
 export type Extraction = z.infer<typeof extractionSchema>;
 export const batchSchema = z.strictObject({ reports: z.array(extractionSchema).min(1).max(12) });
+export const intakeLimits = { maxReports: 12, minCharacters: 2, maxCharacters: 1600, maxBytes: 24000 } as const;
 export const intakeSchema = z.strictObject({
-  messages: z.array(z.string().trim().min(2).max(1600)).min(1).max(12),
+  messages: z.array(z.string().trim().min(intakeLimits.minCharacters).max(intakeLimits.maxCharacters))
+    .min(1).max(intakeLimits.maxReports),
 });
 
-export type Mode = 'gemini' | 'fallback' | 'simulation';
-export type ReviewReason = 'locationMissing' | 'confidenceLow' | 'hazardUnknown' | 'suspicious' | 'unsupported' | 'fallback' | 'criticalDisagreement';
-export type PriorityReason = 'lifeThreat' | 'injuriesReported' | 'waterRising' | 'infrastructureRisk' |
-  'suppliesRequested' | 'situationClear' | 'insufficientEvidence';
+const modeSchema = z.enum(['gemini', 'fallback', 'simulation']);
+const reviewReasonSchema = z.enum([
+  'locationMissing', 'confidenceLow', 'hazardUnknown', 'suspicious', 'unsupported', 'fallback', 'criticalDisagreement',
+]);
+const priorityReasonSchema = z.enum([
+  'lifeThreat', 'injuriesReported', 'waterRising', 'infrastructureRisk', 'suppliesRequested', 'situationClear', 'insufficientEvidence',
+]);
 
-export interface Report {
-  id: string;
-  message: string;
-  receivedAt: string;
-  extraction: Extraction;
-  priority: Priority;
-  reason: PriorityReason;
-  flags: ReviewReason[];
-  removedFacts: Fact[];
-  mode: Mode;
-}
+export type Mode = z.infer<typeof modeSchema>;
+export type ReviewReason = z.infer<typeof reviewReasonSchema>;
+export type PriorityReason = z.infer<typeof priorityReasonSchema>;
+
+const reportSchema = z.object({
+  id: z.uuid(),
+  message: z.string(),
+  receivedAt: z.iso.datetime({ offset: true }),
+  // The provider caps quotations during generation. Local triage can quote a longer source span.
+  extraction: extractionSchema.extend({ evidence: z.record(z.enum(facts), z.string().nullable()) }),
+  priority: z.enum(priorities),
+  reason: priorityReasonSchema,
+  flags: z.array(reviewReasonSchema),
+  removedFacts: z.array(z.enum(facts)),
+  mode: modeSchema,
+});
+
+export type Report = z.infer<typeof reportSchema>;
+
+const fallbackReasonSchema = z.enum(['noKey', 'budget', 'provider']).nullable();
+export type FallbackReason = z.infer<typeof fallbackReasonSchema>;
+export const analysisResponseSchema = z.object({ reports: z.array(reportSchema), fallbackReason: fallbackReasonSchema });
 
 export interface Place {
   id: string;
